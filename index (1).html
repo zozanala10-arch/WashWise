@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WashWise</title>
+<meta name="claude:search" content="WashWise is a demo phone app for a shared dorm laundry room. Check which washing machines are free, claim one, pick a wash cycle and collect your laundry when the alert appears. White, orange and brown design.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--o:#b85408;--b:#4a2c1a;--w:#fff;--t:#fff0e2;--s:#e5cdb9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#f4efe9;color:var(--b);font-size:14px;display:flex;justify-content:center;align-items:center;min-height:100vh}
+#app{width:100%;max-width:390px;height:min(800px,100vh);background:var(--w);display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:420px){#app{border:1px solid var(--s);border-radius:24px;height:min(800px,calc(100vh - 24px))}}
+main{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:26px}h2{font-size:16px}p{line-height:1.5}.c{text-align:center}
+button,a.btn{font:inherit;color:var(--b);background:none;border:0;cursor:pointer;min-height:44px}
+button:active{transform:scale(.97);filter:brightness(.9)}
+button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.btn{display:block;width:100%;min-height:50px;border-radius:8px;font-weight:700;font-size:15px}
+.pri{background:var(--o);color:var(--w)}.sec{border:1px solid var(--o)}
+.btn:disabled{background:var(--s);color:var(--b);cursor:default}
+.link{align-self:center;padding:0 12px}.back{align-self:flex-start;margin-left:-8px;padding:0 8px}
+.panel{background:var(--t);border-radius:10px;padding:16px;text-align:left;display:block;width:100%}
+.hero{background:var(--o);color:var(--w);border-radius:14px;display:flex;align-items:center;gap:14px;min-height:76px;padding:14px 16px;flex:none}
+.hero span{flex:1;display:block}.hero h2,.hero p{line-height:1.4}.hero .go{flex:none;font-size:26px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border:2px solid var(--o);border-radius:14px;padding:10px 12px 12px;text-align:center}
+.card.busy{border:1px solid var(--s);background:var(--t)}
+.card .btn{min-height:44px;margin-top:8px}.busy .btn{background:var(--w);border:1px solid var(--b)}
+.row{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--s);border-radius:10px;padding:0 8px 0 14px;width:100%;min-height:46px;text-align:left}
+.pill{border-radius:99px;padding:6px 12px;font-weight:700;min-width:126px;text-align:center}
+.free{background:var(--o);color:var(--w)}.use{border:1px solid var(--b)}.off{background:var(--s)}
+.ok{width:88px;height:88px;border-radius:50%;background:var(--t);color:var(--o);font-size:40px;display:grid;place-items:center;align-self:center;flex:none}
+.big{font-size:44px;font-weight:700;text-align:center}
+.cycle{border:1px solid var(--s);border-radius:12px;padding:14px 16px;text-align:left;width:100%}
+.cycle[aria-pressed=true]{border:2px solid var(--o);background:var(--t)}
+.dots{display:flex;gap:16px;justify-content:center;padding:40px 0}.dots i{width:16px;height:16px;border-radius:50%;background:var(--o);animation:d 1s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes d{50%{opacity:.25}}
+.bar{height:8px;background:var(--t);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--o);width:0;animation:f 8s linear forwards}@keyframes f{to{width:100%}}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--s);padding:4px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-top:3px solid transparent}
+nav button[aria-current]{border-top-color:var(--o);color:var(--o);font-weight:700}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.bar i{animation-duration:8s!important}}
+</style>
+</head>
+<body>
+<div id="app"><main id="main" aria-live="polite"></main><nav id="nav" aria-label="Main"></nav></div>
+<script>
+const S={m:'03',cycle:1,stage:'none',alerts:true,history:[],prev:'home'};
+const C=[['Quick wash · 30 min','For lightly soiled clothes','10:15'],['Standard · 45 min','Best for everyday laundry · Recommended','10:30'],['Heavy duty · 60 min','For towels and bedding','10:45']];
+const washer=(n=56)=>`<svg width="${n}" height="${n*1.15}" viewBox="0 0 52 60" aria-hidden="true"><rect x="2" y="2" width="48" height="56" rx="7"/><path d="M2 17H50M9 10H18"/><circle cx="26" cy="37" r="13"/></svg>`;
+const ic=d=>`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const btn=(t,go,cls='pri')=>`<button class="btn ${cls}" data-go="${go}">${t}</button>`;
+const back=(t,go)=>`<button class="back" data-go="${go}">‹ ${t}</button>`;
+const link=(t,go)=>`<button class="link" data-go="${go}">${t}</button>`;
+const box=(h,p)=>`<div class="panel"><h2>${h}</h2><p>${p}</p></div>`;
+const row=(n,cls,text,go,m)=>`<button class="row" data-go="${go}" ${m?`data-m="${m}"`:''}><span>Machine ${n}</span><span class="pill ${cls}">${text}</span></button>`;
+const status=()=>({none:'No active wash',reserved:`Machine ${S.m} is held for you`,running:`Machine ${S.m} is washing`,done:'Your wash is ready to collect'}[S.stage]);
+const mine=()=>({none:'empty',reserved:'reserved',running:'progress',done:'done'}[S.stage]);
+const V={
+home:()=>`<div><h1>WashWise</h1><p>Laundry Room</p></div>
+<button class="panel hero" data-go="mine"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span><h2>Your current wash</h2><p>${status()}</p></span><b class="go" aria-hidden="true">›</b></button>
+<h2>Washing machines</h2><div class="cards">
+<div class="card">${washer(44)}<h2>Machine 03</h2><p>● Available</p><button class="btn pri" data-go="details" data-m="03">Claim</button></div>
+<div class="card busy">${washer(44)}<h2>Machine 02</h2><p>In use · 12 min</p><button class="btn" data-go="busy">Notify me</button></div></div>
+<h2>Other machines</h2>${row('01','free','Available','details','01')}${row('05','free','Available','details','05')}${row('06','use','In use · 25 min','busy')}${row('04','off','Out of order','help')}
+${link('Updated just now · Tap to refresh','loading')}`,
+details:()=>`${back('Back','home')}<div class="c">${washer(80)}<h1>Machine ${S.m}</h1></div><p>Type: Washer<br>Capacity: 8 kg<br>Status: <b>Available</b></p>
+${S.stage=='none'?btn('Claim machine','claim'):'<button class="btn" disabled>You already have a wash</button>'}${link('Notify me when another is free','prefs')}`,
+reserved:()=>`${back('Back to machines','home')}<div class="ok">✓</div><div class="c"><h1>Machine Reserved!</h1><p>Machine ${S.m} is held for you.</p></div><div class="panel big">10 min</div><p class="c">You have 10 minutes<br>to reach the laundry room.</p>${btn('Choose wash cycle','cycle')}${btn('Cancel claim','cancel','sec')}${link('Demo: preview expired hold','expired')}`,
+cycle:()=>`<h1>Choose your wash cycle</h1><p>Starts at 9:45 · Select a cycle, then load your laundry and close the door.</p>${C.map((c,i)=>`<button class="cycle" aria-pressed="${S.cycle==i}" data-go="pick" data-i="${i}"><h2>${c[0]} ${S.cycle==i?'✓':''}</h2><p>${c[1]}</p></button>`).join('')}<div class="panel">Estimated finish <b>${C[S.cycle][2]}</b></div>${btn('Start wash','start')}${btn('Back to reservation','reserved','sec')}`,
+starting:()=>`<h1>Starting your wash…</h1><p>Connecting to Machine ${S.m}.</p><div class="dots"><i></i><i></i><i></i></div><p>Getting your selected cycle ready.</p>${link('Cancel and change cycle','stop')}`,
+progress:()=>`<div><h1>My Wash</h1><p>Your laundry is in progress.</p></div><div class="c">${washer(56)}<p>Machine ${S.m}</p><div class="big">Running</div><p>${C[S.cycle][0]}</p></div><div class="bar" role="progressbar" aria-label="Wash progress"><i></i></div><div class="panel"><p>We’ll notify you when it’s done. Please collect your laundry promptly.</p></div><p class="c">Demo: completes in 8 seconds</p>`,
+done:()=>`<h1>My Wash</h1><div class="ok">✓</div><div class="c"><h1>Your wash is done!</h1><p>Machine ${S.m} · Washer</p></div>${box('Ready to collect','Please empty the machine so your neighbours can use it.')}${btn('I collected my laundry','collect')}${btn('View available machines','home','sec')}`,
+collected:()=>`<div><h1>Laundry collected!</h1><p>Your laundry is safely collected.</p></div><div class="ok">✓</div><h2>Your machine is now available for other students.</h2>${box('Your wash summary','Wash complete · Laundry collected')}${btn('Back to machines','home')}`,
+loading:()=>`<h1>Checking machines…</h1><p>Please wait while we update availability.</p><div class="dots"><i></i><i></i><i></i></div>${link('Cancel','home')}`,
+busy:()=>`${back('Back to machines','home')}<h1>Machine in use</h1><p>This washer is not available right now.</p><div>${washer(72)}</div><div class="panel"><p>You can choose another free washer or set an availability alert.</p></div>${btn('Notify me when free','prefs')}${link('Choose another free machine','home')}`,
+expired:()=>`${back('Back to machines','home')}<h1>Your hold has expired</h1><p>Your reservation was released.</p><div class="panel"><p>The 10-minute hold has ended. Check the latest availability before heading downstairs.</p></div>${btn('Check availability','home')}`,
+empty:()=>`${back('Back to machines','home')}<h1>My Wash</h1><p>No active wash yet</p><div class="panel"><p>Claim a machine before heading downstairs. Your current wash will appear here.</p></div>${btn('Find a free machine','home')}`,
+notes:()=>`<div><h1>Notifications</h1><p>Updates from your laundry room.</p></div>${S.stage=='none'?box('No notifications yet','When your wash is reserved, running or ready to collect, updates will appear here.')+btn('Check machine status','home'):box(status(),'Tap below to see your wash.')+btn('View my wash','mine')}`,
+profile:()=>`<h1>Profile</h1>${box('Alex Morgan','Resident · Apartment 204 (demo)')}${btn('Notification preferences','prefs','sec')}${btn('Wash history','history','sec')}${btn('Help &amp; support','help','sec')}${btn('Sign out','out','sec')}`,
+prefs:()=>`${back('Back',S.prev)}<h1>Notification preferences</h1><button class="row" data-go="toggle" role="switch" aria-checked="${S.alerts}"><span>Availability alerts</span><span class="pill ${S.alerts?'free':'use'}">${S.alerts?'On':'Off'}</span></button>${box('Wash updates','Reservation, running and collection updates remain available in Notifications.')}`,
+history:()=>`${back('Back','profile')}<h1>Wash history</h1>${S.history.length?S.history.map(h=>box(h[0],h[1])).join(''):box('No completed washes yet','Once you collect your laundry, your completed wash will appear here.')}`,
+help:()=>`${back('Back',S.prev)}<h1>Help &amp; support</h1>${box('1. Find and claim','Choose a free machine. Your claim holds it for 10 minutes.')}${box('2. Start your wash','Load your clothes, close the door and choose a cycle.')}${box('3. Collect on time','When your wash finishes, open the alert and confirm that you have collected your clothes.')}`,
+out:()=>`${back('Back to profile','profile')}<h1>You’re signed out</h1><p>Your WashWise session has ended.</p>${btn('Return to WashWise','home')}`};
+const TABS=[['home','Home','M3 11l9-8 9 8M5 10v10h14V10'],['mine','My Wash','M5 3h14v18H5zM5 8h14M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6'],['notes','Notifications','M6 17h12l-2-3V9a4 4 0 0 0-8 0v5zM10 20h4'],['profile','Profile','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M5 21c0-4 3-6 7-6s7 2 7 6']];
+let now='home',timer;
+const main=document.getElementById('main'),nav=document.getElementById('nav');
+function go(v){
+  if(v=='mine')v=mine();
+  clearTimeout(timer);
+  if((v=='prefs'||v=='help')&&now!=v)S.prev=now;
+  const same=v==now; now=v;
+  main.innerHTML=V[v](); if(!same)main.scrollTop=0;
+  const tab=['empty','progress','done'].includes(v)?'mine':v;
+  const show=['home','progress','done','notes','profile'].includes(v);
+  nav.style.display=show?'':'none';
+  nav.innerHTML=TABS.map(t=>`<button data-go="${t[0]}" ${t[0]==tab?'aria-current="page"':''}>${ic(t[2])}<span>${t[1]}</span></button>`).join('');
+  if(v=='loading')timer=setTimeout(()=>go('home'),1500);
+  if(v=='starting')timer=setTimeout(()=>{S.stage='running';S.end=Date.now()+8000;go('progress')},2000);
+}
+// The wash keeps running when the user visits other screens
+setInterval(()=>{if(S.stage=='running'&&Date.now()>=S.end){S.stage='done';if(now=='progress')go('done');else if(now=='home'||now=='notes')go(now)}},250);
+document.getElementById('app').addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]'); if(!b)return;
+  let v=b.dataset.go;
+  if(b.dataset.m&&S.stage=='none')S.m=b.dataset.m;
+  if(v=='claim'){S.stage='reserved';v='reserved'}
+  if(v=='cancel'){S.stage='none';v='home'}
+  if(v=='expired')S.stage='none';
+  if(v=='pick'){S.cycle=+b.dataset.i;v='cycle'}
+  if(v=='start')v='starting';
+  if(v=='stop')v='cycle';
+  if(v=='collect'){S.stage='none';S.history.unshift([`Machine ${S.m}`,C[S.cycle][0]]);v='collected'}
+  if(v=='toggle'){S.alerts=!S.alerts;v='prefs'}
+  go(v);
+});
+go('home');
+</script>
+</body>
+</html>
